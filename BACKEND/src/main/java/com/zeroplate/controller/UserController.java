@@ -1,0 +1,40 @@
+package com.zeroplate.controller;
+
+import com.zeroplate.dto.UserRegistrationRequest;
+import com.zeroplate.dto.UserResponse;
+import com.zeroplate.service.UserService;
+
+import org.springframework.security.core.Authentication;
+import java.util.Map;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+
+    private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserResponse registerUser(
+            @Valid @RequestBody UserRegistrationRequest request) {
+
+        return userService.registerUser(request);
+    }
+
+    @GetMapping("/me")
+public Map<String, Object> getCurrentUser(
+        Authentication authentication) {
+
+    return Map.of(
+        "email", authentication.getName(),
+        "roles", authentication.getAuthorities()
+    );
+}
+}

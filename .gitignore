@@ -23,3 +23,9 @@ pom.xml.releaseBackup
 
 # Logs
 *.log
+
+# Local Spring Boot configuration
+BACKEND/src/main/resources/application-local.properties
+
+# Build output
+BACKEND/target/
