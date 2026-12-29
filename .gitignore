@@ -30,3 +30,8 @@ BACKEND/src/main/resources/application-local.properties
 # Build output
 BACKEND/target/
 .DS_Store
+
+# Unverified UI audit captures
+UI_UX_AUDIT_SCREENSHOTS/*
+!UI_UX_AUDIT_SCREENSHOTS/verified-login-1280-light.png
+!UI_UX_AUDIT_SCREENSHOTS/verified-registration-1280-light.png
