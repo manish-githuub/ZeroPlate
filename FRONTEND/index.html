@@ -1,0 +1,330 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZeroPlate</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <a class="skip-link" href="#mainContent">Skip to main content</a>
+    <div class="app" data-season="default">
+
+        <header class="topbar app-header">
+            <a id="brandLink" class="logo" href="#authSection">ZeroPlate<span>.</span></a>
+
+            <nav id="bottomNav" class="bottom-nav hidden" aria-label="Primary navigation"></nav>
+
+            <div class="header-actions">
+                <button id="themeToggle" class="icon-btn" type="button"
+                        aria-label="Switch to dark theme" aria-pressed="false">
+                    <span id="themeIcon" aria-hidden="true">🌙</span>
+                </button>
+
+                <div id="accountControl" class="account-control hidden">
+                    <button id="profileButton" class="profile" type="button"
+                            aria-label="Open account menu" aria-controls="accountMenu"
+                            aria-haspopup="menu" aria-expanded="false">
+                        <span id="profileInitial">U</span>
+                    </button>
+
+                    <div id="accountMenu" class="account-menu hidden"
+                         role="menu" aria-label="Account menu">
+                        <div class="account-identity" role="presentation">
+                            <strong id="accountName"></strong>
+                            <span id="accountEmail"></span>
+                            <span id="accountRole" class="account-role"></span>
+                        </div>
+                        <button id="accountThemeToggle" class="account-menu-action"
+                                type="button" role="menuitem" aria-pressed="false">
+                            <span id="accountThemeIcon" aria-hidden="true">🌙</span>
+                            <span id="accountThemeLabel">Switch to dark theme</span>
+                        </button>
+                        <button id="logoutButton" class="account-menu-action logout-action"
+                                type="button" role="menuitem">Log out</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main id="mainContent" class="container" tabindex="-1">
+            <div id="seasonalBanner" class="compact-banner seasonal-banner hidden"
+                 role="status" aria-live="polite" aria-atomic="true">
+                <span class="seasonal-banner__decoration" aria-hidden="true"></span>
+                <p id="seasonalGreeting" class="seasonal-banner__message"></p>
+            </div>
+
+            <section id="authSection" class="auth-section">
+                <div class="auth-card">
+                    <div class="auth-heading">
+                        <h1 id="authTitle">Sign in</h1>
+                        <p id="authSubtitle">Sign in to continue to ZeroPlate.</p>
+                    </div>
+
+                    <form id="authForm">
+                        <div id="nameGroup" class="form-group hidden">
+                            <label for="fullName">Full name</label>
+                            <input id="fullName" name="fullName" type="text"
+                                   placeholder="Your full name"
+                                   minlength="2" maxlength="100" autocomplete="name">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input id="email" name="email" type="email"
+                                   placeholder="you@example.com" autocomplete="username" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="password">Password</label>
+                            <div class="password-control">
+                                <input id="password" name="password" type="password"
+                                       placeholder="Enter your password"
+                                       minlength="8" maxlength="72"
+                                       autocomplete="current-password" required>
+                                <button id="passwordToggle" class="password-toggle"
+                                        type="button" aria-controls="password"
+                                        aria-label="Show password" aria-pressed="false">
+                                    Show
+                                </button>
+                            </div>
+                        </div>
+
+                        <button id="authSubmit" class="primary-btn" type="submit">
+                            Sign in
+                        </button>
+
+                        <p id="authMessage" class="form-message" role="status"
+                           aria-live="polite"></p>
+                    </form>
+
+                    <p class="auth-switch">
+                        <span id="switchText">New to ZeroPlate?</span>
+                        <button id="switchAuth" type="button">Create student account</button>
+                    </p>
+                </div>
+            </section>
+
+            <section id="dashboardSection" class="hidden">
+
+                <section class="welcome">
+                    <div>
+                        <p class="muted">YOUR DASHBOARD</p>
+                        <h1 id="welcomeTitle">Hello 👋</h1>
+                    </div>
+                </section>
+
+                <section id="studentDashboard">
+                    <section id="studentMealsSection" class="section meals-section">
+                        <div class="section-heading">
+                            <h2>Meals</h2>
+                            <button id="refreshMeals" class="refresh-btn" type="button">
+                                ↻ Refresh
+                            </button>
+                        </div>
+
+                        <p id="mealStatusMessage" class="meal-status-message"
+                           role="status" aria-live="polite" aria-atomic="true">
+                            Loading meals...
+                        </p>
+
+                        <div id="studentMealEmpty" class="empty-state hidden">
+                            No meals are scheduled yet.
+                        </div>
+
+                        <div id="studentMealGroups" class="student-meal-groups hidden">
+                            <section class="student-meal-group"
+                                     aria-labelledby="todayMealsHeading">
+                                <h3 id="todayMealsHeading">Today</h3>
+                                <div id="mealContainer" class="meal-list"></div>
+                                <p id="todayMealsEmpty" class="empty-state hidden">
+                                    No meals scheduled for today.
+                                </p>
+                            </section>
+
+                            <section class="student-meal-group"
+                                     aria-labelledby="upcomingMealsHeading">
+                                <h3 id="upcomingMealsHeading">Upcoming</h3>
+                                <div id="upcomingMealContainer" class="meal-list"></div>
+                                <p id="upcomingMealsEmpty" class="empty-state hidden">
+                                    No upcoming meals.
+                                </p>
+                            </section>
+                        </div>
+
+                        <button id="pastMealsToggle" class="secondary-btn past-meals-toggle hidden"
+                                type="button" aria-expanded="false"
+                                aria-controls="pastMealsPanel">
+                            Show past meals
+                        </button>
+
+                        <section id="pastMealsPanel" class="student-past-meals hidden"
+                                 aria-labelledby="pastMealsHeading">
+                            <h3 id="pastMealsHeading">Past meals</h3>
+                            <div id="pastMealContainer" class="meal-list"></div>
+                        </section>
+                    </section>
+                </section>
+
+
+<section id="otherRoleDashboard" class="meal-card hidden">
+    <h2 id="roleTitle">Dashboard</h2>
+    <p id="roleMessage" class="role-message"></p>
+</section>
+
+<section id="managerDashboard" class="hidden">
+
+    <section id="managerOverview" class="manager-overview"
+             aria-labelledby="managerOverviewTitle">
+        <div class="section-heading manager-overview-heading">
+            <div>
+                <p class="muted">YOUR SERVICE</p>
+                <h2 id="managerOverviewTitle">Today’s service</h2>
+                <p id="managerTodayDate" class="muted"></p>
+            </div>
+            <button id="openCreateMeal" class="primary-btn" type="button">
+                Create a meal
+            </button>
+        </div>
+
+        <div class="stats-grid manager-stats-grid" aria-label="Today’s meal summary">
+            <article class="stat-card">
+                <p>Meals today</p>
+                <strong id="todayMealCount" class="stat-value">—</strong>
+            </article>
+            <article class="stat-card">
+                <p>Voting open today</p>
+                <strong id="todayOpenCount" class="stat-value">—</strong>
+            </article>
+            <article class="stat-card">
+                <p>Closed services today</p>
+                <strong id="todayClosedCount" class="stat-value">—</strong>
+            </article>
+        </div>
+
+        <p id="managerTodayStatus" class="meal-status-message"
+           role="status" aria-live="polite" aria-atomic="true">
+            Loading today’s meals...
+        </p>
+        <div id="managerTodayList" class="manager-today-list"></div>
+        <p id="managerTodayEmpty" class="empty-state hidden">
+            Create a meal or review upcoming services.
+        </p>
+    </section>
+
+    <section id="managerMealsSection" class="section manager-meals-section"
+             aria-labelledby="managerMealsTitle">
+        <div class="section-heading manager-meals-heading">
+            <h2 id="managerMealsTitle" tabindex="-1">Manage meals</h2>
+            <div class="manager-meals-controls">
+                <button id="refreshManagerMeals" class="refresh-btn" type="button">
+                    ↻ Refresh
+                </button>
+                <button id="managerCreateMeal" class="primary-btn" type="button">
+                    Create meal
+                </button>
+            </div>
+        </div>
+
+        <div class="manager-meal-filters" role="group"
+             aria-label="Filter meals by date">
+            <button type="button" class="manager-filter-btn"
+                    data-manager-filter="current" aria-pressed="true">
+                Today and upcoming
+            </button>
+            <button type="button" class="manager-filter-btn"
+                    data-manager-filter="past" aria-pressed="false">
+                Past meals
+            </button>
+        </div>
+
+        <p id="managerMealsStatus" class="meal-status-message"
+           role="status" aria-live="polite" aria-atomic="true">
+            Loading meals...
+        </p>
+
+        <div id="managerMealContainer" class="meal-list"></div>
+        <p id="managerMealsEmpty" class="empty-state hidden"></p>
+
+        <section id="managerFormSection" class="manager-form-section hidden"
+                 aria-labelledby="managerFormTitle">
+            <div class="manager-form-heading">
+                <h3 id="managerFormTitle">Create meal</h3>
+                <button id="cancelMealEdit" class="secondary-btn"
+                        type="button">Close form</button>
+            </div>
+
+            <form id="managerMealForm" class="manager-form">
+                <div class="form-group">
+                    <label for="managerMealTitle">Meal title</label>
+                    <input id="managerMealTitle" name="title" type="text"
+                           maxlength="100" required
+                           placeholder="e.g. Monday lunch">
+                </div>
+
+                <div class="form-group">
+                    <label for="managerMealDescription">Description</label>
+                    <textarea id="managerMealDescription" name="description"
+                              maxlength="1000"
+                              placeholder="Optional meal details"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="managerMealDate">Meal date</label>
+                    <input id="managerMealDate" name="mealDate" type="date"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label for="managerMealType">Meal type</label>
+                    <select id="managerMealType" name="mealType" required>
+                        <option value="BREAKFAST">Breakfast</option>
+                        <option value="LUNCH">Lunch</option>
+                        <option value="DINNER">Dinner</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="managerVotingDeadline">Voting deadline</label>
+                    <input id="managerVotingDeadline" name="votingDeadline"
+                           type="datetime-local" required>
+                </div>
+
+                <div class="manager-form-actions">
+                    <button id="managerMealSubmit" class="primary-btn"
+                            type="submit">Create meal</button>
+                </div>
+                <p id="managerFormMessage" class="form-message" role="status"
+                   aria-live="polite" aria-atomic="true"></p>
+            </form>
+        </section>
+    </section>
+
+    <dialog id="managerConfirmDialog" class="manager-dialog"
+            aria-labelledby="managerConfirmTitle"
+            aria-describedby="managerConfirmMessage">
+        <h2 id="managerConfirmTitle">Confirm action</h2>
+        <p id="managerConfirmMessage"></p>
+        <p id="managerConfirmFeedback" class="form-message" role="status"
+           aria-live="polite"></p>
+        <div class="manager-dialog-actions">
+            <button id="managerConfirmCancel" class="secondary-btn"
+                    type="button">Keep meal</button>
+            <button id="managerConfirmAction" class="danger-btn"
+                    type="button">Cancel meal</button>
+        </div>
+    </dialog>
+
+</section>
+
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

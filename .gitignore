@@ -29,3 +29,4 @@ BACKEND/src/main/resources/application-local.properties
 
 # Build output
 BACKEND/target/
+.DS_Store
