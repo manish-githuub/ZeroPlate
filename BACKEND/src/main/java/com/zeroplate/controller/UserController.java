@@ -5,7 +5,9 @@ import com.zeroplate.dto.UserResponse;
 import com.zeroplate.service.UserService;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.Map;
+import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -28,13 +30,19 @@ public class UserController {
         return userService.registerUser(request);
     }
 
-    @GetMapping("/me")
-public Map<String, Object> getCurrentUser(
-        Authentication authentication) {
+    @GetMapping("/students")
+    @PreAuthorize("hasRole('MANAGER')")
+    public List<UserResponse> getStudents() {
+        return userService.getStudents();
+    }
 
-    return Map.of(
-        "email", authentication.getName(),
-        "roles", authentication.getAuthorities()
-    );
-}
+    @GetMapping("/me")
+    public Map<String, Object> getCurrentUser(
+            Authentication authentication) {
+
+        return Map.of(
+                "email", authentication.getName(),
+                "roles", authentication.getAuthorities()
+        );
+    }
 }
