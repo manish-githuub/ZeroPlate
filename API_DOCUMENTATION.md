@@ -24,10 +24,29 @@ Authorization: Bearer <JWT_TOKEN>
 | POST | `/auth/login` | Public | Authenticate and receive JWT |
 | GET | `/users/me` | Authenticated | Get current user details |
 | GET | `/users/students` | MANAGER | List students for attendance management |
+| PUT | `/users/me/password` | Authenticated | Change the current user's password |
 
 New registrations receive the `STUDENT` role by default.
 The students endpoint returns `UserResponse` fields only (`id`, `fullName`,
 `email`, and `role`) and never includes password data.
+
+### Change Password
+
+`PUT /users/me/password` changes only the authenticated user's password.
+
+```json
+{
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "confirmNewPassword": "New password"
+}
+```
+
+New passwords must contain 8–72 characters, match the confirmation, and
+differ from the current password. A successful change returns `204 No Content`
+and invalidates all previously issued JWTs for that user; sign in again to
+continue using ZeroPlate. Incorrect current passwords return `401`, while
+invalid new-password values return `400`.
 
 ## 3. Meal Management APIs
 

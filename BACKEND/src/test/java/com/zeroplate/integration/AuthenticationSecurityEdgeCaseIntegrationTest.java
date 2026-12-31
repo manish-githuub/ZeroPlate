@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,13 +26,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-class AuthenticationSecurityEdgeCaseIntegrationTest {
+class AuthenticationSecurityEdgeCaseIntegrationTest
+        extends IntegrationTestConfiguration {
 
     @LocalServerPort
     private int port;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient client = HttpClient.newHttpClient();
@@ -174,6 +179,15 @@ class AuthenticationSecurityEdgeCaseIntegrationTest {
         // 7. Valid login.
 
         String studentToken = login(studentEmail, password);
+        HttpResponse<String> currentStudent = send(
+                "GET", "/api/users/me",
+                null, "Bearer " + studentToken);
+        assertEquals(200, currentStudent.statusCode(), currentStudent.body());
+        JsonNode student = mapper.readTree(currentStudent.body());
+        assertTrue(student.get("id").isIntegralNumber());
+        assertEquals("Security Student", student.get("fullName").asText());
+        assertEquals(studentEmail, student.get("email").asText());
+        assertEquals("STUDENT", student.get("role").asText());
 
         // 8. Missing JWT token -> 401.
 
@@ -200,8 +214,6 @@ class AuthenticationSecurityEdgeCaseIntegrationTest {
 
         // 11. Expired JWT token -> 401.
 
-        String secret = "ZeroPlateIntegrationTestSecretKey2026Secure";
-
         String expiredToken = JWT.create()
                 .withSubject("999")
                 .withClaim("email", studentEmail)
@@ -210,7 +222,7 @@ class AuthenticationSecurityEdgeCaseIntegrationTest {
                         Instant.now().minusSeconds(7200)))
                 .withExpiresAt(Date.from(
                         Instant.now().minusSeconds(3600)))
-                .sign(Algorithm.HMAC256(secret));
+                .sign(Algorithm.HMAC256(jwtSecret));
 
         HttpResponse<String> expired = send(
                 "GET", "/api/users/me",
@@ -277,6 +289,16 @@ class AuthenticationSecurityEdgeCaseIntegrationTest {
         String managerToken = login(managerEmail, password);
         String studentToken = login(studentEmail, password);
 
+        HttpResponse<String> currentManager = send(
+                "GET", "/api/users/me",
+                null, "Bearer " + managerToken);
+        assertEquals(200, currentManager.statusCode(), currentManager.body());
+        JsonNode manager = mapper.readTree(currentManager.body());
+        assertTrue(manager.get("id").isIntegralNumber());
+        assertEquals("Students Manager", manager.get("fullName").asText());
+        assertEquals(managerEmail, manager.get("email").asText());
+        assertEquals("MANAGER", manager.get("role").asText());
+
         HttpResponse<String> denied = send(
                 "GET", studentsPath, null, "Bearer " + studentToken);
         assertEquals(403, denied.statusCode());
@@ -302,5 +324,32 @@ class AuthenticationSecurityEdgeCaseIntegrationTest {
                 .anyMatch(user -> managerEmail.equals(
                         user.path("email").asText())
                         || adminEmail.equals(user.path("email").asText())));
+    }
+
+    @Test
+    void roleChangesInvalidateJwtWithStaleAuthorities() throws Exception {
+        String email = "role-change-"
+                + UUID.randomUUID().toString().replace("-", "")
+                + "@test.com";
+
+        assertEquals(201, register("Role Change User", email, password)
+                .statusCode());
+        assertEquals(1, jdbcTemplate.update(
+                "UPDATE users SET role = 'MANAGER' WHERE email = ?", email));
+
+        String managerToken = login(email, password);
+
+        assertEquals(1, jdbcTemplate.update(
+                "UPDATE users SET role = 'STUDENT' WHERE email = ?", email));
+        HttpResponse<String> staleRoleAccess = send(
+                "GET", "/api/users/students", null,
+                "Bearer " + managerToken);
+        assertEquals(401, staleRoleAccess.statusCode());
+
+        String studentToken = login(email, password);
+        HttpResponse<String> currentRoleAccess = send(
+                "GET", "/api/users/students", null,
+                "Bearer " + studentToken);
+        assertEquals(403, currentRoleAccess.statusCode());
     }
 }

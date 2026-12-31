@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="zeroplate-api-base-url" content="">
     <title>ZeroPlate</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -41,6 +42,8 @@
                             <span id="accountThemeIcon" aria-hidden="true">🌙</span>
                             <span id="accountThemeLabel">Switch to dark theme</span>
                         </button>
+                        <button id="changePasswordButton" class="account-menu-action"
+                                type="button" role="menuitem">Change password</button>
                         <button id="logoutButton" class="account-menu-action logout-action"
                                 type="button" role="menuitem">Log out</button>
                     </div>
@@ -80,7 +83,7 @@
                             <label for="password">Password</label>
                             <div class="password-control">
                                 <input id="password" name="password" type="password"
-                                       placeholder="Enter your password"
+                                       placeholder="Password"
                                        minlength="8" maxlength="72"
                                        autocomplete="current-password" required>
                                 <button id="passwordToggle" class="password-toggle"
@@ -321,10 +324,70 @@
 
             </section>
 
+    <dialog id="changePasswordDialog" class="manager-dialog change-password-dialog"
+            aria-labelledby="changePasswordTitle"
+            aria-describedby="passwordRequirements">
+        <h2 id="changePasswordTitle">Change password</h2>
+        <p id="passwordRequirements" class="password-requirements">
+            Use 8–72 characters. Your password must be different from your current password.
+        </p>
+        <form id="changePasswordForm" aria-busy="false">
+            <div class="form-group">
+                <label for="currentPassword">Current password</label>
+                <div class="password-control">
+                    <input id="currentPassword" name="currentPassword"
+                           type="password" autocomplete="current-password"
+                           maxlength="72" required>
+                    <button class="password-toggle change-password-toggle"
+                            type="button" data-password-toggle
+                            aria-controls="currentPassword"
+                            aria-label="Show current password"
+                            aria-pressed="false">Show</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="newPassword">New password</label>
+                <div class="password-control">
+                    <input id="newPassword" name="newPassword" type="password"
+                           autocomplete="new-password" minlength="8"
+                           maxlength="72" required>
+                    <button class="password-toggle change-password-toggle"
+                            type="button" data-password-toggle
+                            aria-controls="newPassword"
+                            aria-label="Show new password"
+                            aria-pressed="false">Show</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="confirmNewPassword">Confirm new password</label>
+                <div class="password-control">
+                    <input id="confirmNewPassword" name="confirmNewPassword"
+                           type="password" autocomplete="new-password"
+                           minlength="8" maxlength="72" required>
+                    <button class="password-toggle change-password-toggle"
+                            type="button" data-password-toggle
+                            aria-controls="confirmNewPassword"
+                            aria-label="Show password confirmation"
+                            aria-pressed="false">Show</button>
+                </div>
+            </div>
+            <p id="changePasswordMessage" class="form-message"
+               role="status" aria-live="polite" aria-atomic="true"></p>
+            <div class="manager-dialog-actions">
+                <button id="cancelPasswordChange" class="secondary-btn"
+                        type="button">Cancel</button>
+                <button id="submitPasswordChange" class="primary-btn"
+                        type="submit">Update password</button>
+            </div>
+        </form>
+    </dialog>
+
         </main>
 
     </div>
 
+    <script src="js/student-voting.js"></script>
+    <script src="js/password-change.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

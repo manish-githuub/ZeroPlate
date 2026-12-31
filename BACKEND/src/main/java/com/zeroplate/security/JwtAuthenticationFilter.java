@@ -1,5 +1,7 @@
 package com.zeroplate.security;
 
+import com.zeroplate.entity.User;
+import com.zeroplate.repository.UserRepository;
 import com.zeroplate.service.JwtService;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.exceptions.JWTVerificationException;
@@ -16,13 +18,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -46,6 +52,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             String email = decodedJWT.getClaim("email").asString();
             String role = decodedJWT.getClaim("role").asString();
+            String subject = decodedJWT.getSubject();
+            Integer tokenVersion = decodedJWT.getClaim("tokenVersion").asInt();
+
+            if (email == null || role == null || subject == null) {
+                rejectToken(response);
+                return;
+            }
+
+            long userId;
+            try {
+                userId = Long.parseLong(subject);
+            } catch (NumberFormatException exception) {
+                rejectToken(response);
+                return;
+            }
+
+            Optional<User> user = userRepository.findById(userId);
+            int claimedVersion = tokenVersion == null ? 0 : tokenVersion;
+            if (user.isEmpty()
+                    || !user.get().getEmail().equals(email)
+                    || !user.get().getRole().name().equals(role)
+                    || user.get().getTokenVersion() != claimedVersion) {
+                rejectToken(response);
+                return;
+            }
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
@@ -57,14 +88,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
         } catch (JWTVerificationException exception) {
-            SecurityContextHolder.clearContext();
-            response.sendError(
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    "Invalid or expired JWT token"
-            );
+            rejectToken(response);
             return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void rejectToken(HttpServletResponse response) throws IOException {
+        SecurityContextHolder.clearContext();
+        response.sendError(
+                HttpServletResponse.SC_UNAUTHORIZED,
+                "Invalid or expired JWT token");
     }
 }

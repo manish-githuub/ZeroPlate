@@ -1,5 +1,10 @@
 
-const API_BASE_URL = "http://localhost:8080/api";
+const configuredApiBaseUrl =
+    document.querySelector('meta[name="zeroplate-api-base-url"]')
+        ?.content.trim();
+const apiProtocol = window.location.protocol === "https:" ? "https:" : "http:";
+const API_BASE_URL = configuredApiBaseUrl
+    || `${apiProtocol}//${window.location.hostname || "localhost"}:8080/api`;
 const TOKEN_KEY = "zeroplate-token";
 
 // Elements
@@ -17,6 +22,15 @@ const accountMenu = document.getElementById("accountMenu");
 const accountName = document.getElementById("accountName");
 const accountEmail = document.getElementById("accountEmail");
 const accountRole = document.getElementById("accountRole");
+const changePasswordButton = document.getElementById("changePasswordButton");
+const changePasswordDialog = document.getElementById("changePasswordDialog");
+const changePasswordForm = document.getElementById("changePasswordForm");
+const currentPasswordInput = document.getElementById("currentPassword");
+const newPasswordInput = document.getElementById("newPassword");
+const confirmNewPasswordInput = document.getElementById("confirmNewPassword");
+const changePasswordMessage = document.getElementById("changePasswordMessage");
+const submitPasswordChange = document.getElementById("submitPasswordChange");
+const cancelPasswordChange = document.getElementById("cancelPasswordChange");
 
 const authSection = document.getElementById("authSection");
 const dashboardSection = document.getElementById("dashboardSection");
@@ -357,11 +371,15 @@ function setAuthFeedback(message, state = "idle") {
     authMessage.setAttribute("aria-live", isError ? "assertive" : "polite");
 }
 
-function setPasswordVisibility(isVisible) {
-    passwordInput.type = isVisible ? "text" : "password";
-    passwordToggle.textContent = isVisible ? "Hide" : "Show";
-    passwordToggle.setAttribute("aria-label", `${isVisible ? "Hide" : "Show"} password`);
-    passwordToggle.setAttribute("aria-pressed", String(isVisible));
+function setPasswordVisibility(input, toggle, isVisible) {
+    input.type = isVisible ? "text" : "password";
+    toggle.textContent = isVisible ? "Hide" : "Show";
+    const label = input.labels?.[0]?.textContent?.trim().toLowerCase() || "password";
+    toggle.setAttribute(
+        "aria-label",
+        `${isVisible ? "Hide" : "Show"} ${label}`
+    );
+    toggle.setAttribute("aria-pressed", String(isVisible));
 }
 
 function getAuthValidationMessage(input) {
@@ -428,7 +446,7 @@ function setAuthMode(registerMode) {
     nameGroup.classList.toggle("hidden", !registerMode);
     fullNameInput.required = registerMode;
     passwordInput.autocomplete = registerMode ? "new-password" : "current-password";
-    setPasswordVisibility(false);
+    setPasswordVisibility(passwordInput, passwordToggle, false);
 
     switchText.textContent = registerMode
         ? "Already have an account?"
@@ -565,7 +583,131 @@ switchAuth.addEventListener("click", () => {
 });
 
 passwordToggle.addEventListener("click", () => {
-    setPasswordVisibility(passwordInput.type === "password");
+    setPasswordVisibility(
+        passwordInput,
+        passwordToggle,
+        passwordInput.type === "password"
+    );
+});
+
+for (const toggle of changePasswordForm.querySelectorAll("[data-password-toggle]")) {
+    toggle.addEventListener("click", () => {
+        const input = document.getElementById(toggle.getAttribute("aria-controls"));
+        setPasswordVisibility(input, toggle, input.type === "password");
+    });
+}
+
+function setChangePasswordFeedback(message, state = "idle") {
+    changePasswordMessage.textContent = message;
+    changePasswordMessage.classList.toggle("success", state === "success");
+    changePasswordMessage.classList.toggle("pending", state === "pending");
+    changePasswordMessage.classList.toggle("error", state === "error");
+    changePasswordMessage.setAttribute(
+        "aria-live",
+        state === "error" ? "assertive" : "polite"
+    );
+    changePasswordMessage.setAttribute(
+        "role",
+        state === "error" ? "alert" : "status"
+    );
+}
+
+function setPasswordChangeSaving(isSaving) {
+    changePasswordForm.dataset.saving = String(isSaving);
+    changePasswordForm.setAttribute("aria-busy", String(isSaving));
+    changePasswordForm.querySelectorAll("input, button").forEach(control => {
+        control.disabled = isSaving;
+    });
+    submitPasswordChange.textContent = isSaving
+        ? "Updating password…"
+        : "Update password";
+}
+
+changePasswordButton.addEventListener("click", () => {
+    setAccountMenuOpen(false);
+    changePasswordForm.reset();
+    changePasswordForm.querySelectorAll("[data-password-toggle]").forEach(toggle => {
+        const input = document.getElementById(toggle.getAttribute("aria-controls"));
+        setPasswordVisibility(input, toggle, false);
+    });
+    setChangePasswordFeedback("");
+    changePasswordDialog.showModal();
+    currentPasswordInput.focus();
+});
+
+cancelPasswordChange.addEventListener("click", () => {
+    changePasswordDialog.close();
+});
+
+changePasswordDialog.addEventListener("close", () => {
+    if (!dashboardSection.classList.contains("hidden")) {
+        profileButton.focus();
+    }
+});
+
+changePasswordForm.addEventListener("input", () => {
+    if (changePasswordMessage.textContent) {
+        setChangePasswordFeedback("");
+    }
+});
+
+changePasswordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (changePasswordForm.dataset.saving === "true") return;
+
+    const values = {
+        currentPassword: currentPasswordInput.value,
+        newPassword: newPasswordInput.value,
+        confirmNewPassword: confirmNewPasswordInput.value
+    };
+    const validationMessage = window.PasswordChangeUI.validate(values);
+    if (validationMessage) {
+        setChangePasswordFeedback(validationMessage, "error");
+        (values.newPassword.length < 8 || values.newPassword.length > 72
+            ? newPasswordInput
+            : confirmNewPasswordInput).focus();
+        return;
+    }
+
+    setPasswordChangeSaving(true);
+    setChangePasswordFeedback("Updating your password…", "pending");
+    try {
+        const result = await window.PasswordChangeUI.submit(apiRequest, values);
+        if (!result.ok) {
+            setChangePasswordFeedback(result.message, "error");
+            return;
+        }
+
+        const loginEmail = currentUser?.email || "";
+        changePasswordForm.reset();
+        setChangePasswordFeedback(
+            "Password changed. Sign in again with your new password.",
+            "success"
+        );
+        localStorage.removeItem(TOKEN_KEY);
+        changePasswordDialog.close();
+        showAuthScreen();
+        emailInput.value = loginEmail;
+        setAuthFeedback(
+            "Password changed. Sign in again with your new password.",
+            "success"
+        );
+        emailInput.focus();
+    } catch (error) {
+        const status = error && typeof error === "object"
+            ? error.status
+            : undefined;
+        const message = status === 401
+            ? "Current password is incorrect, or your session has expired. Sign in again if needed."
+            : status >= 500 || error instanceof TypeError
+                ? "We couldn't update your password. Check your connection and try again."
+                : error.message || "We couldn't update your password. Try again.";
+        setChangePasswordFeedback(message, "error");
+    } finally {
+        if (changePasswordDialog.open) {
+            setPasswordChangeSaving(false);
+        }
+    }
 });
 
 authForm.addEventListener("invalid", event => {
@@ -785,26 +927,6 @@ function canVote(meal) {
     return getStudentVotingState(meal).key === "open";
 }
 
-async function getMyVote(mealId) {
-    try {
-        const response = await apiRequest(
-            `/meals/${encodeURIComponent(String(mealId))}/votes/me`
-        );
-
-        if (!response || !["YES", "NO"].includes(response.vote)) {
-            throw new Error("The saved vote response was invalid.");
-        }
-
-        return response.vote;
-    } catch (error) {
-        if (error.status === 404 && error.message === "Vote not found") {
-            return null;
-        }
-
-        throw error;
-    }
-}
-
 function setStudentMealsFeedback(message, state = "status") {
     const isError = state === "error";
     mealStatusMessage.textContent = message;
@@ -854,75 +976,13 @@ function compareStudentMeals(first, second) {
         );
 }
 
-function getStudentVoteMessage(meal, votingState) {
-    if (meal.voteLoadFailed) {
-        return "We couldn't check whether you've already voted.";
-    }
-
-    if (meal.myVote) {
-        const choice = meal.myVote === "YES"
-            ? "Yes, I'll eat"
-            : "No, I won't";
-        return votingState.key === "open"
-            ? `Your current vote: ${choice}.`
-            : `Your saved vote: ${choice}.`;
-    }
-
-    if (votingState.key === "open") {
-        return "You haven't voted yet.";
-    }
-
-    if (votingState.key === "cancelled") {
-        return "Voting is unavailable for this cancelled meal.";
-    }
-
-    if (votingState.key === "closed") {
-        return "Voting is closed.";
-    }
-
-    return "Voting is unavailable because its status or deadline could not be verified.";
-}
-
 function renderStudentVotePanel(meal) {
     const votingState = getStudentVotingState(meal);
-    const canSubmit = votingState.key === "open" && !meal.voteLoadFailed;
-    const showActions = votingState.key === "open";
-    const selectedVote = meal.voteLoadFailed ? null : meal.myVote;
-    const voteError = meal.voteError
-        ? `<p class="vote-error" role="alert">${escapeHtml(meal.voteError)}</p>`
-        : "";
-
     return `
         <p class="student-voting-state state-${votingState.key}">
             ${escapeHtml(votingState.label)}
         </p>
-        ${showActions ? `
-            <p class="question">Will you have this meal?</p>
-            <div class="vote-actions">
-                <button class="vote-btn yes ${selectedVote === "YES" ? "selected" : ""}"
-                        type="button" data-action="vote" data-vote="YES"
-                        aria-pressed="${selectedVote === "YES"}"
-                        ${canSubmit ? "" : "disabled"}>
-                    Yes, I'll eat
-                </button>
-                <button class="vote-btn no ${selectedVote === "NO" ? "selected" : ""}"
-                        type="button" data-action="vote" data-vote="NO"
-                        aria-pressed="${selectedVote === "NO"}"
-                        ${canSubmit ? "" : "disabled"}>
-                    No, I won't
-                </button>
-            </div>
-        ` : ""}
-        <p class="vote-message ${selectedVote ? "success" : ""}"
-           data-vote-message role="status" aria-live="polite" tabindex="-1">
-            ${escapeHtml(getStudentVoteMessage(meal, votingState))}
-        </p>
-        ${voteError}
-        <button class="secondary-btn vote-retry ${meal.voteLoadFailed ? "" : "hidden"}"
-                type="button" data-action="retry-vote"
-                ${meal.voteLoadFailed ? "" : "hidden"}>
-            Retry saved vote check
-        </button>
+        ${StudentVotingUI.renderPanel(meal, votingState)}
     `;
 }
 
@@ -972,13 +1032,22 @@ function renderStudentMeal(meal, container) {
 
 function updateStudentVoteButtons(card, meal) {
     const votingAllowed = canVote(meal);
+    const actions = card.querySelector(".vote-actions");
+    actions?.setAttribute(
+        "aria-busy",
+        String(Boolean(meal.voteLoading || meal.voteSaving))
+    );
     card.querySelectorAll("[data-vote]").forEach(button => {
         const selected = !meal.voteLoadFailed &&
             meal.myVote === button.dataset.vote;
         button.classList.toggle("selected", selected);
         button.setAttribute("aria-pressed", String(selected));
+        const check = button.querySelector(".vote-btn__check");
+        if (check) {
+            check.hidden = !selected;
+        }
         button.disabled = !votingAllowed || meal.voteLoadFailed ||
-            Boolean(meal.voteSaving);
+            Boolean(meal.voteSaving) || Boolean(meal.voteLoading);
     });
 }
 
@@ -1010,27 +1079,20 @@ async function loadMeals() {
             throw new Error("The meal list response was invalid.");
         }
 
-        const mealsWithVotes = await Promise.all(meals.map(async meal => {
+        const mealsWithVotes = meals.map(meal => {
             if (!meal || meal.id === null || meal.id === undefined) {
                 throw new Error("A meal in the response was missing its ID.");
             }
 
-            try {
-                return {
-                    ...meal,
-                    myVote: await getMyVote(meal.id),
-                    voteLoadFailed: false,
-                    voteError: ""
-                };
-            } catch {
-                return {
-                    ...meal,
-                    myVote: null,
-                    voteLoadFailed: true,
-                    voteError: ""
-                };
-            }
-        }));
+            return {
+                ...meal,
+                myVote: null,
+                voteLoading: true,
+                voteLoadFailed: false,
+                voteError: "",
+                voteSaving: false
+            };
+        });
 
         if (loadGeneration !== studentMealLoadGeneration) {
             return;
@@ -1092,18 +1154,45 @@ async function loadMeals() {
             return;
         }
 
-        const unknownVotes = mealsWithVotes.filter(
-            meal => meal.voteLoadFailed
-        ).length;
         const loadedMessage = `Loaded ${meals.length} ${
             meals.length === 1 ? "meal" : "meals"
         }.`;
-        setStudentMealsFeedback(unknownVotes
-            ? `${loadedMessage} Saved votes need checking on ${unknownVotes} ${
-                unknownVotes === 1 ? "meal" : "meals"
-            }.`
-            : loadedMessage
-        );
+        setStudentMealsFeedback(`${loadedMessage} Checking saved responses...`, "pending");
+
+        await Promise.all(mealsWithVotes.map(async meal => {
+            try {
+                const savedVote = await StudentVotingUI.getSavedVote(
+                    meal.id,
+                    apiRequest
+                );
+                StudentVotingUI.setSavedVote(meal, savedVote);
+            } catch {
+                StudentVotingUI.setVoteLoadError(meal);
+            }
+
+            if (loadGeneration !== studentMealLoadGeneration) {
+                return;
+            }
+            const card = [...studentMealSection.querySelectorAll(".student-meal-card")]
+                .find(candidate =>
+                    candidate.dataset.mealId === String(meal.id)
+            );
+            if (card) {
+                updateStudentVotePanel(card, meal);
+            }
+        }));
+
+        if (loadGeneration === studentMealLoadGeneration) {
+            const unknownVotes = mealsWithVotes.filter(
+                meal => meal.voteLoadFailed
+            ).length;
+            setStudentMealsFeedback(unknownVotes
+                ? `${loadedMessage} Saved responses need checking on ${unknownVotes} ${
+                    unknownVotes === 1 ? "meal" : "meals"
+                }.`
+                : loadedMessage
+            );
+        }
     } catch (error) {
         if (loadGeneration === studentMealLoadGeneration) {
             setStudentMealsFeedback(
@@ -1129,22 +1218,21 @@ async function retryStudentVote(card, button) {
 
     button.disabled = true;
     button.textContent = "Checking...";
+    meal.voteLoading = true;
     const message = card.querySelector("[data-vote-message]");
-    message.textContent = "Checking your saved vote...";
-    message.classList.remove("success");
+    message.textContent = "Checking your saved response…";
+    message.className = "vote-message loading";
     message.setAttribute("role", "status");
     message.setAttribute("aria-live", "polite");
 
     try {
-        meal.myVote = await getMyVote(mealId);
-        meal.voteLoadFailed = false;
-        meal.voteError = "";
-    } catch (error) {
-        meal.voteLoadFailed = true;
-        meal.voteError = [
-            meal.voteError,
-            `Saved vote check failed: ${error.message || "Please try again."}`
-        ].filter(Boolean).join(" ");
+        const savedVote = await StudentVotingUI.getSavedVote(
+            mealId,
+            apiRequest
+        );
+        StudentVotingUI.setSavedVote(meal, savedVote);
+    } catch {
+        StudentVotingUI.setVoteLoadError(meal);
     }
 
     updateStudentVotePanel(card, meal);
@@ -1157,8 +1245,19 @@ async function retryStudentVote(card, button) {
 }
 
 function setStudentVoteFeedback(voteMessage, text, state = "status") {
-    voteMessage.classList.toggle("success", state === "success");
-    voteMessage.classList.toggle("error", state === "error");
+    voteMessage.classList.remove(
+        "instruction",
+        "loading",
+        "saved",
+        "error"
+    );
+    voteMessage.classList.add(
+        state === "pending"
+            ? "loading"
+            : state === "success"
+                ? "saved"
+                : state
+    );
     voteMessage.textContent = text;
     voteMessage.setAttribute("role", state === "error" ? "alert" : "status");
     voteMessage.setAttribute(
@@ -1208,7 +1307,7 @@ studentMealSection.addEventListener("click", async event => {
     updateStudentVoteButtons(card, meal);
     setStudentVoteFeedback(
         card.querySelector("[data-vote-message]"),
-        "Saving your vote...",
+        "Saving your response…",
         "pending"
     );
 
@@ -1225,26 +1324,22 @@ studentMealSection.addEventListener("click", async event => {
             throw new Error("The saved vote response was invalid.");
         }
 
-        meal.myVote = result.vote;
-        meal.voteLoadFailed = false;
-        meal.voteError = "";
+        StudentVotingUI.setSavedVote(meal, result.vote);
         meal.voteSaving = false;
         updateStudentVoteButtons(card, meal);
         const voteMessage = card.querySelector("[data-vote-message]");
-        voteMessage.textContent = `Your current vote: ${
+        voteMessage.textContent = `Saved: ${
             result.vote === "YES" ? "Yes, I'll eat" : "No, I won't"
         }.`;
-        voteMessage.classList.add("success");
-        voteMessage.classList.remove("error");
+        voteMessage.className = "vote-message saved";
         voteMessage.setAttribute("role", "status");
         voteMessage.setAttribute("aria-live", "polite");
-    } catch (error) {
+    } catch {
         meal.voteSaving = false;
-        meal.voteLoadFailed = true;
-        meal.voteError =
-            `We couldn't confirm whether this change was saved: ${
-                error.message || "Please try again."
-            } Check your saved vote before trying again.`;
+        StudentVotingUI.setVoteLoadError(
+            meal,
+            "Couldn't confirm your response was saved. Check your saved response before trying again."
+        );
         updateStudentVotePanel(card, meal);
         card.querySelector('[data-action="retry-vote"]')
             ?.focus({ preventScroll: true });

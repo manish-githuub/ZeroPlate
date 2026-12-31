@@ -1,11 +1,12 @@
 package com.zeroplate.controller;
+
 import com.zeroplate.service.UserService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 
 @RestController
 public class HealthController {
@@ -26,13 +27,8 @@ public class HealthController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-@GetMapping("/api/users/count")
-public long getUserCount(
-        org.springframework.security.core.Authentication authentication) {
-
-    System.out.println("USER: " + authentication.getName());
-    System.out.println("AUTHORITIES: " + authentication.getAuthorities());
-
-    return userService.getTotalUsers();
-}
+    @GetMapping("/api/users/count")
+    public long getUserCount() {
+        return userService.getTotalUsers();
+    }
 }

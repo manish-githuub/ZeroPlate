@@ -1,112 +1,178 @@
-
 # ZeroPlate
 
-**A Smart College Mess Food Demand Management System**
+ZeroPlate is a college dining meal-demand management system. Students vote
+whether they plan to eat a scheduled meal; managers manage meals, review
+forecasts, record attendance and consumption, and use that information to
+support meal planning and reduce avoidable food waste.
 
-## About the Project
+## Features
 
-ZeroPlate is a web-based college mess management system designed to collect student meal preferences, estimate food demand and help reduce food wastage.
+- Student registration, login and role-aware access.
+- Student meal browsing and deadline-limited YES/NO voting.
+- Manager meal creation, editing and cancellation.
+- Manager attendance and prepared/leftover consumption records.
+- Demand forecasts based on votes and available historical records.
+- Light/dark and date-based seasonal presentation.
+- Authenticated password changes with revocation of existing JWTs.
 
-Students can vote YES or NO for upcoming meals before a specified deadline. Mess managers can monitor voting results and use demand reports to plan food preparation.
+Administrator accounts can authenticate, but administrator management screens
+are not currently implemented.
 
-## Problem Statement
+## Technology
 
-College messes often prepare food without having accurate information about how many students will actually eat a particular meal.
+- Frontend: Vanilla HTML, CSS and JavaScript.
+- Backend: Java 21, Spring Boot, Spring Security and Spring Data JPA.
+- Database: PostgreSQL.
+- Authentication: signed JWT Bearer tokens.
+- Database migrations: Flyway for production deployments.
 
-This can result in:
-- Excess food preparation.
-- Unnecessary food wastage.
-- Poor demand estimation.
-- Lack of coordination between students and mess management.
+## Prerequisites
 
-## Proposed Solution
+- Java 21.
+- PostgreSQL.
+- Node.js (for the frontend test suite).
+- A browser and a static file server for local frontend use.
 
-ZeroPlate provides a centralized platform where students submit meal preferences and managers monitor voting results.
+The backend Maven wrapper is included; a separate Maven installation is not
+required.
 
-The system aims to improve demand estimation using student votes and, in future versions, historical consumption data.
+## Local setup
 
-## User Roles
+### 1. Create a development database
 
-- **Student:** View meals, submit votes and view voting history.
-- **Mess Manager:** Create meals, manage menus, monitor votes and view demand reports.
-- **Administrator:** Manage users and monitor the platform.
+Create a PostgreSQL database named `zeroplate_db` and a database user with
+permissions to create and update tables. Keep development credentials local.
 
-## Key Features
+Create `BACKEND/src/main/resources/application-local.properties` (this path is
+git-ignored and excluded from the packaged application) with local settings:
 
-- User registration and login.
-- Role-based access.
-- Meal and menu management.
-- YES/NO meal voting.
-- Voting deadline enforcement.
-- Voting summaries.
-- Demand reports.
-- Actual consumption recording.
+```properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/zeroplate_db
+spring.datasource.username=<local database user>
+spring.datasource.password=<local database password>
+spring.jpa.hibernate.ddl-auto=update
+app.jwt.secret=<random local secret of at least 32 UTF-8 bytes>
+```
 
-## Technology Stack
+Do not commit this file or reuse its values in production. For local startup,
+Spring uses this file while running from the `BACKEND` directory. Local schema
+updates are managed by Hibernate; production uses versioned Flyway migrations.
 
-| Component | Technology |
+### 2. Start the backend
+
+```sh
+cd BACKEND
+./mvnw spring-boot:run
+```
+
+The default backend port is `8080`. `SERVER_PORT` can override it.
+
+### 3. Start the frontend
+
+In another terminal:
+
+```sh
+cd FRONTEND
+python3 -m http.server 5500
+```
+
+Open `http://localhost:5500`. The development API URL uses the frontend
+hostname with backend port `8080`. The local CORS allowlist includes the
+standard localhost frontend origins. To test from another device on a trusted
+local network, set `CORS_ALLOWED_ORIGINS` to the exact frontend origin(s); do
+not add a wildcard or commit a device/network address.
+
+## Configuration
+
+The frontend API base URL is public configuration, not a secret. For production
+deployment, set the `zeroplate-api-base-url` meta tag in `FRONTEND/index.html`
+to the API base URL (prefer `/api` behind a same-origin reverse proxy). If it is
+empty, the frontend uses its development default on port `8080`.
+
+The backend's `prod` Spring profile requires:
+
+| Environment variable | Purpose |
 |---|---|
-| Frontend | HTML, CSS, JavaScript |
-| Backend | Java, Spring Boot |
-| Database | PostgreSQL |
-| ORM | Spring Data JPA / Hibernate |
-| API | REST APIs |
-| UI/UX | Figma |
-| Diagrams | Draw.io |
-| Version Control | Git and GitHub |
+| `SPRING_PROFILES_ACTIVE` | Set to `prod` to enable production settings and migrations. |
+| `DATABASE_URL` | PostgreSQL JDBC URL. Configure TLS/SSL according to the database provider. |
+| `DATABASE_USERNAME` | Production database user with only the required application privileges. |
+| `DATABASE_PASSWORD` | Production database credential. |
+| `JWT_SECRET` | Unique, randomly generated signing secret with at least 32 UTF-8 bytes. |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated exact HTTPS frontend origins; wildcards and HTTP origins are rejected in production. |
+| `SERVER_PORT` | Optional server port; defaults to `8080`. |
+| `JWT_EXPIRATION_MS` | Optional access-token lifetime in milliseconds; production defaults to one hour. |
 
-## Project Architecture
+Never put production credentials in source files, frontend assets, README
+examples, or logs. Terminate public HTTPS at a trusted reverse proxy/load
+balancer and restrict direct access to the application port.
 
-Frontend communicates with the Spring Boot backend through REST APIs. The backend handles business logic and database operations using Spring Data JPA/Hibernate, while PostgreSQL stores application data.
+## Database migrations
 
-## Project Status
+Production starts with `spring.jpa.hibernate.ddl-auto=validate` and applies
+versioned Flyway migrations. A new empty database is initialized by
+`V1__initial_schema.sql` and `V2__add_user_token_version.sql`. The application
+does not automatically baseline a non-empty schema.
 
-**Current Stage:** Planning and System Design
+For an existing database, take a verified backup, compare its schema to the
+initial migration, and have the deployment owner explicitly baseline Flyway at
+version 1 only after confirming the schema matches. The next migration adds
+`token_version`, which is required for password-change JWT revocation. Do not
+enable automatic baselining or run migrations against production without the
+usual backup and release approval.
 
-The project requirements, diagrams, UI wireframes and initial API designs are being prepared. Backend and frontend implementation are planned next.
+## Production deployment outline
 
-## Future Enhancements
+1. Provision PostgreSQL and a reviewed schema migration/backup procedure.
+2. Set the required environment variables and activate the `prod` profile.
+3. Configure the frontend API-base meta tag and serve the frontend over HTTPS.
+   Prefer routing `/api` through the same HTTPS origin to the backend. Configure
+   and validate the hosting layer's content-security and other security headers
+   against the actual frontend and API origins.
+4. Restrict CORS to the actual frontend origins and restrict network access to
+   PostgreSQL and the backend.
+5. Build and verify the backend, deploy the immutable JAR, and monitor startup,
+   migration and health-check results.
 
-- Historical data-based demand forecasting.
-- Green Points and rewards.
-- Advanced analytics.
-- WhatsApp notifications.
-- Machine learning-based prediction when sufficient data is available.
+No container, cloud-provider, TLS certificate or hosting-provider
+configuration is included in this repository; select and review those
+deployment details for the target environment.
 
-## Setup Guide
+## Tests
 
-The following setup instructions will be finalized after implementation.
+Run backend tests from `BACKEND`:
 
-### Prerequisites
+```sh
+./mvnw clean verify
+```
 
-- Java JDK
-- Maven
-- PostgreSQL
-- Git
-- Visual Studio Code or IntelliJ IDEA
+Backend integration tests use the separate `zeroplate_test_db` test profile
+with schema cleanup enabled. Never point that profile at a development or
+production database. `TEST_DATABASE_USERNAME` and
+`TEST_DATABASE_PASSWORD` can override the local PostgreSQL test credentials.
+Integration tests generate an ephemeral signing key at runtime.
 
-### Planned Setup
+Run frontend validation from the project root:
 
-1. Clone the project repository.
-2. Configure PostgreSQL.
-3. Configure database credentials using environment variables.
-4. Build the Spring Boot application using Maven.
-5. Start the backend server.
-6. Open the frontend application.
+```sh
+node --check FRONTEND/js/app.js
+node --check FRONTEND/js/student-voting.js
+node --check FRONTEND/js/password-change.js
+node --test FRONTEND/tests/*.test.js
+git diff --check
+```
 
-## Learning Objectives
+## Project limitations
 
-This project is being developed to practice:
+- The application has no administrator management UI.
+- There is no password-reset/email flow or JWT refresh endpoint.
+- The browser stores bearer JWTs in `localStorage`; any successful same-origin
+  script injection could expose a token. Treat XSS prevention and a restrictive,
+  tested Content Security Policy as production requirements. A move to
+  `HttpOnly` cookies would require a deliberate authentication and CSRF design.
+- Forecasting depends on available votes and recorded historical data; it is
+  not a machine-learning prediction or a measure of forecast accuracy.
+- Production hosting, TLS, backups, monitoring and existing-database Flyway
+  baselining require deployment-specific decisions and operational validation.
 
-- Software engineering principles.
-- Database design.
-- Java and Spring Boot development.
-- REST API development.
-- Authentication and authorization.
-- Git and GitHub workflows.
-- Testing and debugging.
-- System design.
-
-## Disclaimer
-
-ZeroPlate is an academic and learning project. Its proposed demand-estimation and food-waste reduction benefits will need to be validated through real-world usage and data.
+ZeroPlate is an academic project. Its food-waste reduction impact must be
+validated through responsible real-world deployment and measurement.

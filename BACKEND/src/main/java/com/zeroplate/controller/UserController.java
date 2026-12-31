@@ -2,11 +2,11 @@ package com.zeroplate.controller;
 
 import com.zeroplate.dto.UserRegistrationRequest;
 import com.zeroplate.dto.UserResponse;
+import com.zeroplate.dto.ChangePasswordRequest;
 import com.zeroplate.service.UserService;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
-import java.util.Map;
 import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -37,12 +37,16 @@ public class UserController {
     }
 
     @GetMapping("/me")
-    public Map<String, Object> getCurrentUser(
+    public UserResponse getCurrentUser(
             Authentication authentication) {
+        return userService.getCurrentUser(authentication.getName());
+    }
 
-        return Map.of(
-                "email", authentication.getName(),
-                "roles", authentication.getAuthorities()
-        );
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(
+            Authentication authentication,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(authentication.getName(), request);
     }
 }

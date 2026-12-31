@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-class AttendanceConsumptionEdgeCaseIntegrationTest {
+class AttendanceConsumptionEdgeCaseIntegrationTest
+        extends IntegrationTestConfiguration {
 
     @LocalServerPort
     private int port;

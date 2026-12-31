@@ -3,14 +3,18 @@ package com.zeroplate.service;
 
 import com.zeroplate.dto.UserRegistrationRequest;
 import com.zeroplate.dto.UserResponse;
+import com.zeroplate.dto.ChangePasswordRequest;
 import com.zeroplate.entity.User;
 import com.zeroplate.entity.UserRole;
 import com.zeroplate.exception.DuplicateEmailException;
 import com.zeroplate.repository.UserRepository;
 
 import java.util.List;
+import java.util.NoSuchElementException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
@@ -59,6 +63,19 @@ public class UserService {
         return userRepository.count();
     }
 
+    public UserResponse getCurrentUser(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new java.util.NoSuchElementException(
+                        "Authenticated user not found"));
+
+        return new UserResponse(
+                user.getId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getRole()
+        );
+    }
+
     public List<UserResponse> getStudents() {
         return userRepository.findAllByRole(UserRole.STUDENT)
                 .stream()
@@ -68,5 +85,34 @@ public class UserService {
                         user.getEmail(),
                         user.getRole()))
                 .toList();
+    }
+
+    @Transactional
+    public void changePassword(
+            String email, ChangePasswordRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Authenticated user not found"));
+
+        if (!passwordEncoder.matches(
+                request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new BadCredentialsException(
+                    "Current password is incorrect");
+        }
+
+        if (!request.getNewPassword()
+                .equals(request.getConfirmNewPassword())) {
+            throw new IllegalArgumentException(
+                    "New password confirmation does not match");
+        }
+
+        if (passwordEncoder.matches(
+                request.getNewPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException(
+                    "New password must differ from the current password");
+        }
+
+        user.changePasswordHash(
+                passwordEncoder.encode(request.getNewPassword()));
     }
 }

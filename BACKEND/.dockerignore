@@ -1,0 +1,10 @@
+.git
+.gitignore
+.DS_Store
+.vscode/
+.idea/
+target/
+*.log
+.env
+.env.*
+src/main/resources/application-local.properties

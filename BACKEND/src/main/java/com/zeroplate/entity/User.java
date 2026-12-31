@@ -36,6 +36,9 @@ public class User {
     @Column(nullable = false)
     private UserRole role;
 
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
     private LocalDateTime createdAt;
 
     @PrePersist
@@ -60,6 +63,15 @@ public String getPasswordHash() {
 
 public UserRole getRole() {
     return role;
+}
+
+public int getTokenVersion() {
+    return tokenVersion == null ? 0 : tokenVersion;
+}
+
+public void changePasswordHash(String passwordHash) {
+    this.passwordHash = passwordHash;
+    tokenVersion = getTokenVersion() + 1;
 }
 
 public LocalDateTime getCreatedAt() {

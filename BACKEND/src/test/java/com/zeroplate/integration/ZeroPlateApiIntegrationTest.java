@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-class ZeroPlateApiIntegrationTest {
+class ZeroPlateApiIntegrationTest extends IntegrationTestConfiguration {
 
     @LocalServerPort
     private int port;
